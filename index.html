@@ -1,0 +1,756 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Tarjeta — Google Sheets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0D12;
+    --surface:#151822;
+    --surface-2:#1D2130;
+    --border:#262B3A;
+    --text:#ECEAE4;
+    --muted:#8890A6;
+    --gold:#D4A24C;
+    --gold-dim:#8A6F3A;
+    --teal:#4FD1AE;
+    --coral:#EF6461;
+    --violet:#8B7FD1;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 15% -10%, rgba(212,162,76,0.08), transparent 45%),
+      radial-gradient(circle at 90% 10%, rgba(139,127,209,0.06), transparent 40%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    padding:32px 20px 80px;
+  }
+  .wrap{max-width:960px; margin:0 auto;}
+
+  /* ---------- HEADER / SIGNATURE CARD ---------- */
+  header{display:flex; flex-wrap:wrap; gap:28px; align-items:flex-end; justify-content:space-between; margin-bottom:36px;}
+  .eyebrow{font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.18em; text-transform:uppercase; color:var(--gold); margin-bottom:8px;}
+  h1{font-family:'Space Grotesk', sans-serif; font-size:30px; font-weight:700; letter-spacing:-0.01em;}
+  .subtitle{color:var(--muted); font-size:14px; margin-top:6px;}
+
+  .sync-pill{
+    display:inline-flex; align-items:center; gap:8px; margin-top:12px;
+    padding:5px 11px; border-radius:999px; font-size:12px;
+    background:var(--surface); border:1px solid var(--border); color:var(--muted);
+  }
+  .sync-dot{width:8px; height:8px; border-radius:50%; background:var(--muted);}
+  .sync-pill.ok .sync-dot{background:var(--teal);}
+  .sync-pill.ok{color:var(--teal); border-color:rgba(79,209,174,0.35);}
+  .sync-pill.busy .sync-dot{background:var(--gold);}
+  .sync-pill.busy{color:var(--gold); border-color:rgba(212,162,76,0.35);}
+  .sync-pill.err .sync-dot{background:var(--coral);}
+  .sync-pill.err{color:var(--coral); border-color:rgba(239,100,97,0.35);}
+
+  .card-mock{
+    position:relative;
+    width:320px; max-width:100%;
+    aspect-ratio: 1.586;
+    border-radius:16px;
+    padding:20px 22px;
+    background: linear-gradient(155deg, #1C2030 0%, #12141C 55%, #0D0F16 100%);
+    border:1px solid var(--border);
+    box-shadow: 0 20px 40px -20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.03);
+    display:flex; flex-direction:column; justify-content:space-between;
+    overflow:hidden;
+  }
+  .card-mock::before{
+    content:"";
+    position:absolute; top:-40%; right:-20%;
+    width:220px; height:220px; border-radius:50%;
+    background: conic-gradient(from 180deg, var(--gold) calc(var(--pct,0)*1%), transparent calc(var(--pct,0)*1%));
+    opacity:0.10; filter:blur(2px);
+  }
+  .chip{width:36px; height:26px; border-radius:5px; background:linear-gradient(135deg,#C9A860,#8A6F3A); position:relative;}
+  .chip::after{content:""; position:absolute; inset:4px; border:1px solid rgba(0,0,0,0.25); border-radius:3px;}
+  .card-top{display:flex; justify-content:space-between; align-items:flex-start;}
+  .card-label{font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.14em; color:var(--muted); text-transform:uppercase;}
+  .gauge{width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:600;
+    background: conic-gradient(var(--gauge-color, var(--teal)) calc(var(--pct,0)*1%), var(--surface-2) 0);
+  }
+  .gauge span{width:40px; height:40px; border-radius:50%; background:#12141C; display:flex; align-items:center; justify-content:center;}
+  .card-bottom .used-figure{font-family:'IBM Plex Mono',monospace; font-size:24px; font-weight:600; letter-spacing:0.01em;}
+  .card-bottom .used-label{font-size:11px; color:var(--muted); margin-top:2px;}
+  .card-foot{display:flex; justify-content:space-between; align-items:flex-end; margin-top:14px;}
+  .card-foot .limit{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted);}
+
+  /* ---------- STATS ROW ---------- */
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-bottom:28px;}
+  .stat{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px 18px;}
+  .stat .label{font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin-bottom:8px;}
+  .stat .value{font-family:'IBM Plex Mono',monospace; font-size:20px; font-weight:600;}
+  .stat.warn .value{color:var(--coral);}
+  .stat.ok .value{color:var(--teal);}
+  .stat.gold .value{color:var(--gold);}
+
+  /* ---------- SECTIONS ---------- */
+  section{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:22px; margin-bottom:20px;}
+  .sec-head{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;}
+  .btn-group{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+  h2{font-family:'Space Grotesk',sans-serif; font-size:16px; font-weight:600; display:flex; align-items:center; gap:8px; margin-bottom:0;}
+  section > h2{margin-bottom:16px;}
+  h2 .idx{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--gold); border:1px solid var(--gold-dim); border-radius:4px; padding:2px 6px;}
+
+  .settings-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px;}
+  .api-row{margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--border);}
+  label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px;}
+  input, select{
+    width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:8px;
+    color:var(--text); padding:10px 12px; font-family:'Inter',sans-serif; font-size:14px;
+  }
+  input:focus, select:focus{outline:none; border-color:var(--gold-dim);}
+  input::placeholder{color:#4B5164;}
+
+  .form-grid{display:grid; grid-template-columns:1.4fr 1fr 0.85fr 0.9fr 1fr auto; gap:12px; align-items:end;}
+  @media (max-width:860px){ .form-grid{grid-template-columns:1fr 1fr;} }
+
+  button{
+    background:var(--gold); color:#12141C; border:none; border-radius:8px;
+    padding:10px 18px; font-weight:600; font-size:14px; cursor:pointer;
+    font-family:'Inter',sans-serif; transition:filter .15s ease, transform .1s ease;
+  }
+  button:hover{filter:brightness(1.08);}
+  button:active{transform:translateY(1px);}
+  button:disabled{opacity:0.55; cursor:not-allowed;}
+  button.ghost{background:transparent; border:1px solid var(--border); color:var(--muted); padding:6px 10px; font-weight:500; font-size:12px;}
+  button.ghost:hover{color:var(--coral); border-color:var(--coral);}
+  button.secondary-outline{background:transparent; border:1px solid var(--border); color:var(--text); padding:7px 12px; font-weight:500; font-size:12px;}
+  button.secondary-outline:hover{border-color:var(--gold); color:var(--gold);}
+  button.danger-outline{background:transparent; border:1px solid rgba(239,100,97,0.45); color:var(--coral); padding:7px 12px; font-weight:500; font-size:12px;}
+  button.danger-outline:hover{background:rgba(239,100,97,0.12); border-color:var(--coral);}
+
+  .tx-list{display:flex; flex-direction:column; gap:1px; margin-top:4px;}
+  .tx-empty{color:var(--muted); font-size:13px; padding:24px 0; text-align:center; border:1px dashed var(--border); border-radius:10px;}
+  .tx-row{
+    display:grid; grid-template-columns:92px 1fr auto auto 110px auto; gap:12px; align-items:center;
+    padding:12px 6px; border-bottom:1px solid var(--border);
+  }
+  @media (max-width:720px){
+    .tx-row{grid-template-columns:85px 1fr auto; gap:8px;}
+    .tx-amount, .tx-row button{justify-self:end;}
+  }
+  .tx-row:last-child{border-bottom:none;}
+  .tx-date{font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--muted);}
+  .tx-desc{font-size:14px;}
+  .tx-sub{font-size:12px; color:var(--muted); margin-top:2px;}
+  .tag{
+    font-size:11px; padding:3px 9px; border-radius:999px; font-family:'Inter',sans-serif; font-weight:500;
+    white-space:nowrap; justify-self:start;
+  }
+  .cuotas-pill{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; padding:3px 8px; border-radius:6px;
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text); white-space:nowrap;
+  }
+  .tx-amount{font-family:'IBM Plex Mono',monospace; font-size:14px; font-weight:600; text-align:right;}
+
+  .breakdown{display:flex; flex-direction:column; gap:12px;}
+  .bd-row{display:grid; grid-template-columns:130px 1fr 110px; gap:12px; align-items:center;}
+  .bd-label{font-size:13px; font-family:'IBM Plex Mono',monospace;}
+  .bd-label.cat-name{font-family:'Inter',sans-serif;}
+  .bd-track{height:8px; background:var(--surface-2); border-radius:99px; overflow:hidden;}
+  .bd-fill{height:100%; border-radius:99px;}
+  .bd-amount{font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--muted); text-align:right;}
+
+  footer{text-align:center; color:var(--muted); font-size:12px; margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="eyebrow">Ledger / Google Sheets Sync</div>
+      <h1>Control de Tarjeta</h1>
+      <div class="subtitle">Sincronizado con tu hoja de cálculo Control de Tarjeta</div>
+      <div class="sync-pill" id="syncStatus">
+        <span class="sync-dot"></span>
+        <span id="syncText">Pega la URL de Apps Script para conectar</span>
+      </div>
+    </div>
+
+    <div class="card-mock" id="cardMock" style="--pct:0">
+      <div class="card-top">
+        <div class="chip"></div>
+        <div class="gauge" id="gauge" style="--pct:0"><span id="gaugePct">0%</span></div>
+      </div>
+      <div class="card-bottom">
+        <div class="used-figure" id="cardUsed">$0</div>
+        <div class="used-label">consumido total (comprometido)</div>
+        <div class="card-foot">
+          <div class="limit">Límite: <span id="cardLimitLabel">$0</span></div>
+          <div class="card-label" id="cardCut">Corte —</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Límite</div><div class="value" id="statLimit">$0</div></div>
+    <div class="stat"><div class="label">Consumido total</div><div class="value" id="statUsed">$0</div></div>
+    <div class="stat ok" id="statAvailWrap"><div class="label">Disponible</div><div class="value" id="statAvail">$0</div></div>
+    <div class="stat gold"><div class="label">A pagar este mes</div><div class="value" id="statCurrentMonth">$0</div></div>
+  </div>
+
+  <section>
+    <div class="sec-head">
+      <h2><span class="idx">01</span> Conexión y Configuración</h2>
+      <div class="btn-group">
+        <button type="button" class="secondary-outline" id="syncBtn">Sincronizar ahora</button>
+        <button type="button" class="danger-outline" id="resetBtn">Reiniciar datos</button>
+      </div>
+    </div>
+    <div class="api-row">
+      <label for="apiUrlInput">URL de Google Apps Script (Web App)</label>
+      <input type="url" id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+    </div>
+    <div class="settings-grid">
+      <div>
+        <label for="limitInput">Límite de la tarjeta</label>
+        <input type="number" id="limitInput" placeholder="Ej. 500000" min="0" step="1">
+      </div>
+      <div>
+        <label for="cutDayInput">Día de corte (1 a 31)</label>
+        <input type="number" id="cutDayInput" placeholder="Ej. 20" min="1" max="31" step="1">
+      </div>
+      <div>
+        <label for="currencyInput">Símbolo de moneda</label>
+        <input type="text" id="currencyInput" placeholder="$" maxlength="3">
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="idx">02</span> Registrar gasto</h2>
+    <div class="form-grid">
+      <div>
+        <label for="descInput">Descripción</label>
+        <input type="text" id="descInput" placeholder="Ej. Notebook o insumos">
+      </div>
+      <div>
+        <label for="catInput">Categoría</label>
+        <select id="catInput">
+          <option>Insumos</option>
+          <option>Envíos</option>
+          <option>Equipo</option>
+          <option>Marketing</option>
+          <option>Servicios</option>
+          <option>Otro</option>
+        </select>
+      </div>
+      <div>
+        <label for="amountInput">Monto total</label>
+        <input type="number" id="amountInput" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <div>
+        <label for="installmentsInput">Cuotas</label>
+        <input type="number" id="installmentsInput" value="1" min="1" max="60" step="1">
+      </div>
+      <div>
+        <label for="dateInput">Fecha compra</label>
+        <input type="date" id="dateInput">
+      </div>
+      <button type="button" id="addBtn">Añadir</button>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2><span class="idx">03</span> Movimientos</h2>
+      <button type="button" class="secondary-outline" id="exportCsvBtn">Exportar CSV</button>
+    </div>
+    <div class="tx-list" id="txList">
+      <div class="tx-empty">Todavía no hay gastos registrados.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="idx">04</span> Cuanto pagar por mes</h2>
+    <div class="breakdown" id="monthlyBreakdown">
+      <div class="tx-empty">Sin cuotas ni gastos para proyectar por mes.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="idx">05</span> Total por categoría</h2>
+    <div class="breakdown" id="breakdown">
+      <div class="tx-empty">Sin datos suficientes para desglosar.</div>
+    </div>
+  </section>
+
+  <footer>Los datos se leen y guardan en tu Google Sheet "Control de Tarjeta" (con caché local).</footer>
+</div>
+
+<script>
+  const STORAGE_KEY = 'control_tarjeta_gs_cache_v1';
+  const API_URL_KEY = 'control_tarjeta_apps_script_url';
+
+  function defaultState(){
+    return {
+      limit: 0,
+      cutDay: 0,
+      currency: '$',
+      transactions: [] // {id, rowNumber, date, desc, cat, amount, installments}
+    };
+  }
+
+  function loadCache(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return {
+        limit: Number(parsed.limit) || 0,
+        cutDay: Number(parsed.cutDay) || 0,
+        currency: typeof parsed.currency === 'string' && parsed.currency.trim() ? parsed.currency : '$',
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+      };
+    } catch(_){
+      return defaultState();
+    }
+  }
+
+  function saveCache(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch(_){}
+  }
+
+  function getApiUrl(){
+    return ($('apiUrlInput').value || localStorage.getItem(API_URL_KEY) || '').trim();
+  }
+
+  let state = loadCache();
+  let configDebounce = null;
+
+  const CAT_COLORS = {
+    'Insumos': '#D4A24C',
+    'Envíos': '#4FD1AE',
+    'Equipo': '#8B7FD1',
+    'Marketing': '#EF6461',
+    'Servicios': '#6FA8DC',
+    'Otro': '#8890A6'
+  };
+
+  const MONTH_NAMES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+  const $ = (id) => document.getElementById(id);
+
+  function setStatus(type, msg){
+    const pill = $('syncStatus');
+    pill.className = 'sync-pill' + (type ? ' ' + type : '');
+    $('syncText').textContent = msg;
+  }
+
+  function todayISO(){
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function currentMonthKey(){
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function addMonthsToKey(yearMonthStr, offsetMonths){
+    const [y, m] = yearMonthStr.split('-').map(Number);
+    const totalMonths = (y * 12) + (m - 1) + offsetMonths;
+    const ny = Math.floor(totalMonths / 12);
+    const nm = (totalMonths % 12) + 1;
+    return `${ny}-${String(nm).padStart(2, '0')}`;
+  }
+
+  function formatMonthLabel(ymKey){
+    const [y, m] = ymKey.split('-').map(Number);
+    return `${MONTH_NAMES[m - 1]} ${y}`;
+  }
+
+  function getFirstInstallmentMonth(purchaseDateStr){
+    const baseYM = purchaseDateStr.slice(0, 7);
+    const cutDay = Number(state.cutDay);
+    if(!cutDay || cutDay < 1 || cutDay > 31) return baseYM;
+    const purchaseDay = Number(purchaseDateStr.split('-')[2]);
+    const offset = purchaseDay > cutDay ? 1 : 0;
+    return addMonthsToKey(baseYM, offset);
+  }
+
+  function syncInputsFromState(){
+    $('limitInput').value = state.limit > 0 ? state.limit : '';
+    $('cutDayInput').value = state.cutDay >= 1 && state.cutDay <= 31 ? state.cutDay : '';
+    $('currencyInput').value = state.currency || '$';
+    if(!$('dateInput').value) $('dateInput').value = todayISO();
+  }
+
+  function fmt(n){
+    const sym = state.currency || '$';
+    return sym + Number(n).toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+
+  // ---------- GOOGLE SHEETS API ----------
+  async function loadFromSheets(){
+    const url = getApiUrl();
+    if(!url){
+      setStatus('', 'Modo local — pega la URL de Apps Script para sincronizar');
+      return;
+    }
+    setStatus('busy', 'Sincronizando con Google Sheets...');
+    try{
+      const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+      const data = await res.json();
+      if(!data.ok) throw new Error(data.error || 'Error leyendo la planilla');
+
+      state.limit = Number(data.config.limit) || 0;
+      state.cutDay = Number(data.config.cutDay) || 0;
+      state.currency = data.config.currency || '$';
+      state.transactions = (data.transactions || []).map((t, idx) => ({
+        id: 'row_' + (t.rowNumber || idx) + '_' + t.date,
+        rowNumber: t.rowNumber,
+        date: t.date,
+        desc: t.desc,
+        cat: t.cat,
+        amount: Number(t.amount) || 0,
+        installments: Math.max(1, parseInt(t.installments, 10) || 1)
+      }));
+
+      saveCache();
+      syncInputsFromState();
+      render();
+      setStatus('ok', 'Sincronizado con Google Sheets');
+    } catch(err){
+      setStatus('err', 'Error al leer Sheets: ' + err.message);
+    }
+  }
+
+  async function postToSheets(body){
+    const url = getApiUrl();
+    if(!url) return null;
+    setStatus('busy', 'Guardando en Google Sheets...');
+    try{
+      const res = await fetch(url, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if(!data.ok) throw new Error(data.error || 'Error guardando en la planilla');
+      setStatus('ok', 'Guardado en Google Sheets');
+      return data;
+    } catch(err){
+      setStatus('err', 'Error al guardar: ' + err.message);
+      return null;
+    }
+  }
+
+  function scheduleSaveConfig(){
+    saveCache();
+    render();
+    clearTimeout(configDebounce);
+    configDebounce = setTimeout(() => {
+      postToSheets({
+        action: 'saveConfig',
+        limit: state.limit,
+        cutDay: state.cutDay,
+        currency: state.currency
+      });
+    }, 650);
+  }
+
+  // ---------- EXPORTAR CSV ----------
+  function csvCell(val){
+    const s = String(val ?? '');
+    const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+    return '"' + safe.replace(/"/g, '""') + '"';
+  }
+
+  function exportCsv(){
+    const sep = ';';
+    const lines = [];
+
+    lines.push(['Sección', 'Campo', 'Valor'].map(csvCell).join(sep));
+    lines.push(['Resumen', 'Límite', Number(state.limit || 0).toFixed(2)].map(csvCell).join(sep));
+    lines.push(['Resumen', 'Consumido total', Number(totalUsed()).toFixed(2)].map(csvCell).join(sep));
+    lines.push(['Resumen', 'Disponible', Number((state.limit || 0) - totalUsed()).toFixed(2)].map(csvCell).join(sep));
+    lines.push(['Resumen', 'Moneda', state.currency || '$'].map(csvCell).join(sep));
+    if(state.cutDay){
+      lines.push(['Resumen', 'Día de corte', state.cutDay].map(csvCell).join(sep));
+    }
+    lines.push('');
+
+    lines.push(['Movimientos', 'Fecha compra', 'Primer mes cobro', 'Descripción', 'Categoría', 'Monto total', 'Cuotas', 'Monto por cuota'].map(csvCell).join(sep));
+    const sortedTx = [...state.transactions].sort((a,b) => b.date.localeCompare(a.date));
+    sortedTx.forEach(t => {
+      const nCuotas = Math.max(1, parseInt(t.installments, 10) || 1);
+      const cuotaVal = t.amount / nCuotas;
+      const firstYM = getFirstInstallmentMonth(t.date);
+      lines.push([
+        'Movimiento',
+        t.date,
+        firstYM,
+        t.desc,
+        t.cat,
+        Number(t.amount).toFixed(2),
+        nCuotas,
+        Number(cuotaVal).toFixed(2)
+      ].map(csvCell).join(sep));
+    });
+    lines.push('');
+
+    lines.push(['Cuotas mensuales', 'Mes (YYYY-MM)', 'Mes', 'Monto a pagar'].map(csvCell).join(sep));
+    const monthly = computeMonthlySchedule();
+    const monthEntries = Object.entries(monthly).sort((a,b) => a[0].localeCompare(b[0]));
+    monthEntries.forEach(([ym, val]) => {
+      lines.push([
+        'Mensual',
+        ym,
+        formatMonthLabel(ym),
+        Number(val).toFixed(2)
+      ].map(csvCell).join(sep));
+    });
+
+    const csvContent = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `control-tarjeta-${todayISO()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function totalUsed(){
+    return state.transactions.reduce((s, t) => s + t.amount, 0);
+  }
+
+  function computeMonthlySchedule(){
+    const byMonth = {};
+    state.transactions.forEach(t => {
+      const nCuotas = Math.max(1, parseInt(t.installments, 10) || 1);
+      const cuotaMonto = t.amount / nCuotas;
+      const firstYM = getFirstInstallmentMonth(t.date);
+
+      for(let i = 0; i < nCuotas; i++){
+        const ym = addMonthsToKey(firstYM, i);
+        byMonth[ym] = (byMonth[ym] || 0) + cuotaMonto;
+      }
+    });
+    return byMonth;
+  }
+
+  function render(){
+    const used = totalUsed();
+    const limit = state.limit;
+    const avail = limit - used;
+    const pct = limit > 0 ? Math.min(100, Math.round((used/limit)*100)) : 0;
+
+    const monthly = computeMonthlySchedule();
+    const curYM = currentMonthKey();
+    const dueThisMonth = monthly[curYM] || 0;
+    const cutDay = Number(state.cutDay);
+
+    $('statLimit').textContent = fmt(limit);
+    $('statUsed').textContent = fmt(used);
+    $('statAvail').textContent = fmt(avail);
+    $('statCurrentMonth').textContent = fmt(dueThisMonth);
+
+    const availWrap = $('statAvailWrap');
+    availWrap.classList.remove('ok','warn');
+    availWrap.classList.add(avail < 0 ? 'warn' : (pct >= 85 ? 'warn' : 'ok'));
+
+    $('cardMock').style.setProperty('--pct', pct);
+    $('gauge').style.setProperty('--pct', pct);
+    $('gauge').style.setProperty('--gauge-color', pct >= 85 ? 'var(--coral)' : 'var(--teal)');
+    $('gaugePct').textContent = pct + '%';
+    $('cardUsed').textContent = fmt(used);
+    $('cardLimitLabel').textContent = fmt(limit);
+    $('cardCut').textContent = (cutDay >= 1 && cutDay <= 31) ? (`Corte día ${String(cutDay).padStart(2, '0')}`) : 'Corte —';
+
+    const list = $('txList');
+    if(state.transactions.length === 0){
+      list.innerHTML = '<div class="tx-empty">Todavía no hay gastos registrados.</div>';
+    } else {
+      const sorted = [...state.transactions].sort((a,b)=> b.date.localeCompare(a.date));
+      list.innerHTML = sorted.map(t => {
+        const color = CAT_COLORS[t.cat] || '#8890A6';
+        const dateLabel = t.date.split('-').reverse().join('/');
+        const nCuotas = Math.max(1, parseInt(t.installments, 10) || 1);
+        const cuotaVal = t.amount / nCuotas;
+        const firstYM = getFirstInstallmentMonth(t.date);
+        const shifted = firstYM !== t.date.slice(0, 7);
+        const startNote = shifted ? ` · inicia ${formatMonthLabel(firstYM)}` : '';
+        const cuotaText = (nCuotas > 1
+          ? `${nCuotas} cuotas de ${fmt(cuotaVal)}`
+          : '1 pago') + startNote;
+
+        return `<div class="tx-row">
+          <div class="tx-date">${dateLabel}</div>
+          <div>
+            <div class="tx-desc">${escapeHtml(t.desc)}</div>
+            <div class="tx-sub">${cuotaText}</div>
+          </div>
+          <div class="tag" style="background:${color}22; color:${color}; border:1px solid ${color}55;">${t.cat}</div>
+          <div class="cuotas-pill">${nCuotas > 1 ? nCuotas + 'x' : 'Contado'}</div>
+          <div class="tx-amount">${fmt(t.amount)}</div>
+          <button type="button" class="ghost" onclick="removeTx('${t.id}')">Eliminar</button>
+        </div>`;
+      }).join('');
+    }
+
+    const mBd = $('monthlyBreakdown');
+    const monthEntries = Object.entries(monthly).sort((a,b)=> a[0].localeCompare(b[0]));
+    if(monthEntries.length === 0){
+      mBd.innerHTML = '<div class="tx-empty">Sin cuotas ni gastos para proyectar por mes.</div>';
+    } else {
+      const maxMonthVal = Math.max(...monthEntries.map(([,v]) => v));
+      mBd.innerHTML = monthEntries.map(([ym, val]) => {
+        const width = maxMonthVal > 0 ? Math.round((val / maxMonthVal) * 100) : 0;
+        const isCurrent = ym === curYM;
+        const barColor = isCurrent ? 'var(--gold)' : 'var(--teal)';
+        const badge = isCurrent ? ' (actual)' : '';
+        return `<div class="bd-row">
+          <div class="bd-label">${formatMonthLabel(ym)}${badge}</div>
+          <div class="bd-track"><div class="bd-fill" style="width:${width}%; background:${barColor};"></div></div>
+          <div class="bd-amount">${fmt(val)}</div>
+        </div>`;
+      }).join('');
+    }
+
+    const bd = $('breakdown');
+    if(state.transactions.length === 0){
+      bd.innerHTML = '<div class="tx-empty">Sin datos suficientes para desglosar.</div>';
+    } else {
+      const byCat = {};
+      state.transactions.forEach(t => { byCat[t.cat] = (byCat[t.cat]||0) + t.amount; });
+      const maxVal = Math.max(...Object.values(byCat));
+      const rows = Object.entries(byCat).sort((a,b)=> b[1]-a[1]).map(([cat, val]) => {
+        const color = CAT_COLORS[cat] || '#8890A6';
+        const width = maxVal > 0 ? Math.round((val/maxVal)*100) : 0;
+        return `<div class="bd-row">
+          <div class="bd-label cat-name">${cat}</div>
+          <div class="bd-track"><div class="bd-fill" style="width:${width}%; background:${color};"></div></div>
+          <div class="bd-amount">${fmt(val)}</div>
+        </div>`;
+      }).join('');
+      bd.innerHTML = rows;
+    }
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  async function removeTx(id){
+    const target = state.transactions.find(t => t.id === id);
+    if(!target) return;
+
+    state.transactions = state.transactions.filter(t => t.id !== id);
+    saveCache();
+    render();
+
+    if(target.rowNumber){
+      await postToSheets({ action: 'deleteTx', rowNumber: target.rowNumber });
+      await loadFromSheets();
+    }
+  }
+  window.removeTx = removeTx;
+
+  // ---------- EVENT LISTENERS ----------
+  $('apiUrlInput').value = localStorage.getItem(API_URL_KEY) || '';
+  $('apiUrlInput').addEventListener('change', e => {
+    const val = e.target.value.trim();
+    localStorage.setItem(API_URL_KEY, val);
+    if(val) loadFromSheets();
+  });
+
+  $('syncBtn').addEventListener('click', loadFromSheets);
+  $('exportCsvBtn').addEventListener('click', exportCsv);
+
+  $('resetBtn').addEventListener('click', async () => {
+    const ok = confirm('¿Seguro que quieres borrar los movimientos y poner el límite en 0 en Google Sheets y en el navegador?');
+    if(!ok) return;
+    state.limit = 0;
+    state.transactions = [];
+    saveCache();
+    syncInputsFromState();
+    render();
+
+    await postToSheets({ action: 'resetAll' });
+    await loadFromSheets();
+  });
+
+  $('limitInput').addEventListener('input', e => {
+    state.limit = parseFloat(e.target.value) || 0;
+    scheduleSaveConfig();
+  });
+  $('cutDayInput').addEventListener('input', e => {
+    const v = parseInt(e.target.value, 10);
+    state.cutDay = (v >= 1 && v <= 31) ? v : 0;
+    scheduleSaveConfig();
+  });
+  $('currencyInput').addEventListener('input', e => {
+    state.currency = e.target.value || '$';
+    scheduleSaveConfig();
+  });
+
+  $('addBtn').addEventListener('click', async () => {
+    const desc = $('descInput').value.trim();
+    const cat = $('catInput').value;
+    const amount = parseFloat($('amountInput').value);
+    const installments = Math.max(1, parseInt($('installmentsInput').value, 10) || 1);
+    const date = $('dateInput').value || todayISO();
+
+    if(!desc || !amount || amount <= 0){
+      $('descInput').style.borderColor = !desc ? 'var(--coral)' : 'var(--border)';
+      $('amountInput').style.borderColor = (!amount || amount<=0) ? 'var(--coral)' : 'var(--border)';
+      return;
+    }
+    $('descInput').style.borderColor = 'var(--border)';
+    $('amountInput').style.borderColor = 'var(--border)';
+
+    const newTx = {
+      id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
+      rowNumber: null,
+      date, desc, cat, amount, installments
+    };
+
+    state.transactions.push(newTx);
+    $('descInput').value = '';
+    $('amountInput').value = '';
+    $('installmentsInput').value = '1';
+    $('descInput').focus();
+    saveCache();
+    render();
+
+    const res = await postToSheets({ action: 'addTx', tx: newTx });
+    if(res && res.rowNumber){
+      newTx.rowNumber = res.rowNumber;
+      saveCache();
+    }
+  });
+
+  $('descInput').addEventListener('keydown', e => { if(e.key === 'Enter') $('addBtn').click(); });
+  $('amountInput').addEventListener('keydown', e => { if(e.key === 'Enter') $('addBtn').click(); });
+
+  syncInputsFromState();
+  render();
+  if(getApiUrl()) loadFromSheets();
+</script>
+</body>
+</html>
