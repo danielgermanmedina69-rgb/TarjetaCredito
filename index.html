@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Control de Tarjeta — Google Sheets</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+M00000000000000000000000000000000000000000000000000000000000000000000000000000000000ono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#0B0D12;
@@ -175,7 +174,7 @@
       <div class="subtitle">Sincronizado con tu hoja de cálculo Control de Tarjeta</div>
       <div class="sync-pill" id="syncStatus">
         <span class="sync-dot"></span>
-        <span id="syncText">Pega la URL de Apps Script para conectar</span>
+        <span id="syncText">Conectando con Google Sheets...</span>
       </div>
     </div>
 
@@ -212,7 +211,7 @@
     </div>
     <div class="api-row">
       <label for="apiUrlInput">URL de Google Apps Script (Web App)</label>
-      <input type="url" id="apiUrlInput" placeholder="https://script.google.com/macros/s/AKfycbx-QUYIn4cSE20Z-SSt0Rt--x-hQty5WgYF7Zfe37x0SA4PDo74dPfiSZsg4bGx3TF3/exec">
+      <input type="url" id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
     </div>
     <div class="settings-grid">
       <div>
@@ -294,6 +293,7 @@
 <script>
   const STORAGE_KEY = 'control_tarjeta_gs_cache_v1';
   const API_URL_KEY = 'control_tarjeta_apps_script_url';
+  const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbx-QUYIn4cSE20Z-SSt0Rt--x-hQty5WgYF7Zfe37x0SA4PDo74dPfiSZsg4bGx3TF3/exec';
 
   function defaultState(){
     return {
@@ -327,7 +327,7 @@
   }
 
   function getApiUrl(){
-    return ($('apiUrlInput').value || localStorage.getItem(API_URL_KEY) || '').trim();
+    return ($('apiUrlInput').value || localStorage.getItem(API_URL_KEY) || DEFAULT_API_URL).trim();
   }
 
   let state = loadCache();
@@ -672,11 +672,12 @@
   window.removeTx = removeTx;
 
   // ---------- EVENT LISTENERS ----------
-  $('apiUrlInput').value = localStorage.getItem(API_URL_KEY) || '';
+  $('apiUrlInput').value = localStorage.getItem(API_URL_KEY) || DEFAULT_API_URL;
   $('apiUrlInput').addEventListener('change', e => {
-    const val = e.target.value.trim();
+    const val = e.target.value.trim() || DEFAULT_API_URL;
+    $('apiUrlInput').value = val;
     localStorage.setItem(API_URL_KEY, val);
-    if(val) loadFromSheets();
+    loadFromSheets();
   });
 
   $('syncBtn').addEventListener('click', loadFromSheets);
